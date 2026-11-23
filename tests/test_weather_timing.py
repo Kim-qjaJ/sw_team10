@@ -180,5 +180,13 @@ class RequestTimeoutTest(unittest.TestCase):
         self.assertIn("응답이 늦어져", body["notice"])
 
 
+
+class KmaEndpointTest(unittest.TestCase):
+    def test_operation_added_when_missing(self):
+        from app.providers.weather import kma_endpoint
+        base = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0"
+        self.assertEqual(kma_endpoint(base), f"{base}/getUltraSrtNcst")
+        self.assertEqual(kma_endpoint(f"{base}/getUltraSrtNcst/"), f"{base}/getUltraSrtNcst")
+
 if __name__ == "__main__":
     unittest.main()

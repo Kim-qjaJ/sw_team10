@@ -102,9 +102,17 @@ class MergeTest(unittest.TestCase):
         result = {p.name: p for p in self.merger.merge([k1, k2, n1, tour])}
         self.assertEqual(result["A카페"].popularity_signal, 1.0)
         self.assertEqual(result["B카페"].popularity_signal, 1.0)  # Kakao 2위지만 Naver 1위
-        self.assertIsNone(result["C관광지"].popularity_signal)  # 순서가 관련도순이 아닌 Provider
+        # 순서가 관련도순이 아닌 Provider에만 있는 장소는 카카오·네이버 순위권 밖과 같게 0으로 본다.
+        self.assertEqual(result["C관광지"].popularity_signal, 0.0)
         self.assertIsNone(k1.popularity_signal)
         self.assertLess(self.merger.merge([k1, k2])[1].popularity_signal, 1.0)
+
+    def test_unranked_place_keeps_given_signal(self):
+        """Provider가 직접 준 인기 신호는 그대로 쓰고, 카카오와 합쳐지면 카카오 순위를 따른다."""
+        tour = Place(name="D관광지", sources=["tour"], popularity_signal=0.7)
+        self.assertEqual(self.merger.merge([tour])[0].popularity_signal, 0.7)
+        merged = self.merger.merge([kakao("E공원"), Place(name="E공원", sources=["tour"], latitude=35.1, longitude=129.0)])
+        self.assertEqual(merged[0].popularity_signal, 1.0)
 
 
 if __name__ == "__main__":

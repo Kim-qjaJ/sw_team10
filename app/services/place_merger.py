@@ -34,7 +34,7 @@ _DIGITS = str.maketrans("0123456789", "영일이삼사오육칠팔구")
 # 출처 정보는 따로 합치고, 점수 필드는 병합 뒤 추천 단계에서 채운다.
 _SKIP_FILL = {
     "id", "name", "latitude", "longitude", "sources", "source_ids", "source_categories", "source_category_codes",
-    "popularity_signal", "busan_verified", "events", "score", "rank_score", "data_confidence", "score_breakdown",
+    "popularity_signal", "busan_verified", "events", "score", "base_score", "rank_score", "data_confidence", "score_breakdown",
 }
 
 
@@ -100,6 +100,11 @@ class PlaceMerger:
                 self._absorb(target, place)
             if signal is not None:
                 target.popularity_signal = max(target.popularity_signal or 0.0, signal)
+        # 카카오·네이버 검색 결과에 없던 장소(TourAPI·부산 목록에만 있는 곳)는 순위 신호를 0으로 둔다.
+        # 신호가 비어 있으면 교차정보가 '단일 출처'로만 계산돼 카카오 하위 순위 장소보다 오히려 높아진다.
+        for place in merged:
+            if place.popularity_signal is None and not set(place.sources) & RANKED_PROVIDERS:
+                place.popularity_signal = 0.0
         return merged
 
     @staticmethod

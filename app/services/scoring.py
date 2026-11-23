@@ -46,7 +46,8 @@ CATEGORY_WORDS = {
     # Kakao는 방탈출 카페 상당수를 '음식점 > 카페 > 테마카페'로 분류해서 테마카페는 카페이자 체험으로 본다.
     "activity": ("체험", "스포츠", "레저", "놀이", "방탈출", "볼링", "노래방", "오락", "여가시설", "찜질방", "수상", "요트",
                  "테마카페", "레포츠"),
-    "public_facility": ("공공기관", "행정", "구청", "주민센터", "지하철", "기차역", "터미널", "병원", "약국", "우체국"),
+    # 도서관은 Kakao가 문화시설로 분류하지만 사용자는 공공시설로도 찾는다 (LLM 지침도 도서관 → public_facility).
+    "public_facility": ("공공기관", "행정", "구청", "주민센터", "지하철", "기차역", "터미널", "병원", "약국", "우체국", "도서관"),
     "education": ("학교", "대학", "학원", "교육"),
 }
 
@@ -147,6 +148,8 @@ def category_score(category: str | None, subcategory: str | None, query: str,
     # '식당'·'맛집' 같은 일반 검색어는 업종 글자 일치로 가산하지 않는다.
     # 카카오 업종 경로 끝에 가게 이름이 붙어서('음식점 > 일식 > 후라토식당') 이름에 '식당'이 든 가게만 올라갔다.
     generic = query.strip() in MEAL_QUERIES
+    if category == "other":
+        category = None  # 기타: 종류를 정하지 못한 요청이라 업종 불일치로 깎지 않는다.
     if source_categories:
         path = " > ".join(source_categories.values())
         actual = infer_categories(source_categories)
@@ -188,8 +191,15 @@ def access_score(
     lng: float | None,
     stations: list[tuple[str, float, float]] | None,
     place_minutes: dict[str, float | None] | None = None,
+    route_distance_m: float | None = None,
 ) -> tuple[float, str] | None:
     """이동수단(walk/transit/car)별 접근성. 미지정이면 기준점 거리로 계산한다."""
+    if route_distance_m is not None:
+        route_mode = mode or "walk"
+        scale = scale_m * MODE_SCALE.get(route_mode, 1.0)
+        label = {"walk": "도보", "transit": "대중교통", "car": "자동차"}[route_mode]
+        # TMAP 시간도 표시하지만, 거리별 점수는 총 이동 거리로 계산한다.
+        return _decay(max(0.0, route_distance_m - NEAR_M), scale), f"TMAP {label} 이동 거리 {round(route_distance_m):,}m"
     minutes = (place_minutes or {}).get(mode or "")
     if mode and minutes is not None:
         limit = {"walk": 20.0, "transit": 40.0, "car": 25.0}[mode]
@@ -200,7 +210,9 @@ def access_score(
         return None
     scale = scale_m * MODE_SCALE.get(mode or "", 1.0)
     base = _decay(max(0.0, distance_m - NEAR_M), scale)
-    dist_text = f"기준점에서 {round(distance_m):,}m"
+    # 50m 안은 경로를 묻지 않는 거리라(route_distance.ROUTE_MIN_M) '기준점 인근'으로 쓴다. 화면 카드 표현과 같다.
+    dist_text = (f"검색 기준점 인근 (직선 {round(distance_m)}m)" if distance_m < 50
+                 else f"기준점에서 직선거리 {round(distance_m):,}m (추정)")
 
     if mode == "walk":
         return base, f"도보 기준 {dist_text}"
@@ -231,6 +243,28 @@ def infer_indoor(path: str) -> bool | None:
     return indoor
 
 
+# 업종이 '관광지'·'관광명소'·'전망대'처럼 실내/야외 단서가 없을 때 장소 이름으로 한 번 더 본다.
+# (TourAPI·부산명소정보는 업종이 한 단계뿐이라 업종만으로는 거의 판단하지 못한다.)
+# 이름에 흔히 붙어 뜻이 분명한 말만 둔다. '타워'·'전망대'·'시장'처럼 실내/야외가 섞이는 말은 넣지 않는다.
+NAME_INDOOR_WORDS = ("아쿠아리움", "박물관", "미술관", "전시관", "기념관", "과학관", "홍보관", "체험관", "아트센터",
+                     "갤러리", "도서관", "백화점", "아울렛", "쇼핑몰", "영화관", "극장", "공연장", "문화회관",
+                     "찜질방", "스파", "실내")
+NAME_OUTDOOR_WORDS = ("해수욕장", "해변", "공원", "수목원", "둘레길", "산책로", "계곡", "유원지", "문화마을", "등대",
+                      "해안", "숲", "캠핑장", "스카이워크", "광장", "골목", "생태")
+
+
+def infer_indoor_with_name(path: str, name: str | None) -> bool | None:
+    """업종으로 먼저 추정하고, 단서가 없으면 장소 이름으로 추정한다. 둘 다 없거나 섞이면 None."""
+    found = infer_indoor(path)
+    if found is not None or not name:
+        return found
+    indoor = any(w in name for w in NAME_INDOOR_WORDS)
+    outdoor = any(w in name for w in NAME_OUTDOOR_WORDS)
+    if indoor == outdoor:
+        return None
+    return indoor
+
+
 def condition_score(companion: str | None, indoor_wanted: bool | None, indoor: bool | None,
                     path: str, category: str | None = None) -> tuple[float, str] | None:
     """사용자 조건(동행, 명시한 실내/야외)과의 적합도. 장소마다 업종 경로로 계산한다."""
@@ -256,9 +290,13 @@ def condition_score(companion: str | None, indoor_wanted: bool | None, indoor: b
 
 def weather_score(indoor: bool | None, weather: dict | None, inferred: bool = False) -> tuple[float, str] | None:
     """비/눈이면 실내, 맑으면 야외를 약간 선호. inferred=True면 업종으로 추정한 실내/야외."""
-    if indoor is None or not weather:
+    if not weather:
         return None
-    note = " (업종으로 추정)" if inferred else ""
+    if indoor is None:
+        # 비 오는 날은 날씨 배점이 커서, 실내/야외를 모르는 곳을 빼고 계산하면 확인된 실내 장소보다 유리해진다.
+        # 중간 점수를 준다. 맑은 날은 차이가 작아 지금처럼 계산에서 뺀다.
+        return (0.5, "비 오는 날 · 실내/야외 확인 안 됨") if weather.get("is_raining") else None
+    note = " (업종·이름으로 추정)" if inferred else ""
     if weather.get("is_raining"):
         return (1.0, f"비 오는 날 실내 장소{note}") if indoor else (0.2, f"비 오는 날 야외 장소{note}")
     return (0.7, f"실내 장소{note}") if indoor else (0.9, f"맑은 날 야외 장소{note}")

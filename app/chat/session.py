@@ -93,9 +93,13 @@ class SessionStore:
         state = self._sessions.get(session_id) if session_id else None
         if not state or not response.results:
             return
+        # 번호는 화면 카드와 같게 묶음을 넘어 1번부터 이어서 매긴다.
+        # '카페 2번'처럼 묶음 안 번호로 부를 때를 위해 묶음 검색어와 묶음 안 번호도 남긴다.
         places = [
             {
                 "rank": rank,
+                "group_query": group_query,
+                "group_rank": group_rank,
                 "name": place.name,
                 "category": place.category,
                 "address": place.address,
@@ -108,8 +112,14 @@ class SessionStore:
                 "sources": place.sources,
                 "score": place.score,
             }
-            for result in response.results
-            for rank, place in enumerate(result.places, start=1)
+            for rank, (group_query, group_rank, place) in enumerate(
+                (
+                    (result.request.query, group_rank, place)
+                    for result in response.results
+                    for group_rank, place in enumerate(result.places, start=1)
+                ),
+                start=1,
+            )
         ]
         if places:
             state.last_places = places
@@ -125,6 +135,8 @@ class SessionStore:
         radius_m: int | None = None,
         from_user_location: bool = False,
         keep_shown: bool = False,
+        limit: int | None = None,
+        exclude_words: list[str] | None = None,
     ) -> None:
         """후속 질문에 쓰도록 직전 검색 조건과 보여준 장소를 저장한다. 결과가 없으면 이전 조건을 유지한다."""
         state = self.ensure(session_id)
@@ -139,4 +151,6 @@ class SessionStore:
             radius_m=radius_m,
             shown=list(dict.fromkeys(shown)),
             from_user_location=from_user_location,
+            limit=limit,
+            exclude_words=list(exclude_words or []),
         )

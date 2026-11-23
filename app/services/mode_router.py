@@ -7,7 +7,7 @@ from app.services.local_router import mentions_category
 CATEGORY_HINTS = {"restaurant": "맛집", "cafe": "카페", "culture": "놀거리"}
 
 # 주변 시설 찾기 반경. 결과가 없으면 다음 반경으로 넓혀 다시 호출한다. (SRS FR-037: 1.5km → 3km → 5km)
-NEARBY_RADII_M = (1500, 3000, 5000)
+from app.services.search_radius import EXPAND_STEPS_M as NEARBY_RADII_M  # noqa: E402  (단계 값은 search_radius.py)
 
 # 부산광역시를 넉넉히 감싸는 좌표 범위 (기장군·강서구·가덕도 포함)
 _BUSAN_LAT = (34.85, 35.45)

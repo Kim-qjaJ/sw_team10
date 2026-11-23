@@ -3,6 +3,7 @@ import {
   finite,
   validCoords,
   link,
+  safeURL,
   validateResponse,
   categoryNames,
 } from "./ui-utils.js";
@@ -300,7 +301,21 @@ function makeCard(p, key, number, resultType) {
       "tag",
     ),
   );
-  card.append(top, el("h3", p.name));
+  card.append(top);
+  // TourAPI 대표 사진. https로 바꿔 불러온다 (http 사진은 https 페이지에서 막힌다).
+  const photo = safeURL(
+    typeof p.image_url === "string" ? p.image_url.replace(/^http:/, "https:") : null,
+  );
+  if (photo) {
+    const img = el("img", null, "place-photo");
+    img.src = photo;
+    img.alt = `${p.name} 사진`;
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => img.remove());
+    card.append(img);
+  }
+  card.append(el("h3", p.name));
   card.append(el("p", p.address || "주소 정보 없음"));
   if (p.phone) card.append(el("p", `전화 ${p.phone}`));
   // 부산 전시 목록: 이 장소에서 지금 열리는 전시
