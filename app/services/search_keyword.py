@@ -54,6 +54,9 @@ _BROAD_WORDS = {
 # 아이·가족과 함께라면 아이가 즐길 만한 업종을 먼저 찾는다.
 _FAMILY_ACTIVITY_WORDS = ("키즈카페", "체험", "놀거리")
 MAX_SEARCH_WORDS = 3
+# 종류 없이 '갈 만한 곳', '놀 곳', '가볼 곳'만 있는 문장 (어디 갈지 묻는 말)
+WHERE_TO_GO = re.compile(r"(갈|가볼|놀)\s*만한|놀\s*(곳|데)|갈\s*(곳|데)|가볼\s*(곳|데)")
+_WHERE_TO_GO_WORDS = ("관광지", "놀거리", "체험")
 
 
 # 서비스가 실제로 거르는 조건. 이런 말이 있으면 업종 단어로 따로 찾지 않는다 ('무료 전시' → '전시'로 찾으면 유료가 섞인다).
@@ -99,7 +102,11 @@ def search_keywords(request: PlaceRequest, companion: str | None = None) -> list
         first = search_keyword(request)
         words.append(first)
         if first == _CATEGORY_WORDS.get(request.category or "") or first == query:
-            if request.category == "activity" and companion == "family":
+            if request.category is None and WHERE_TO_GO.search(query):
+                # LLM이 '비 오는 날 아이랑 갈 만한 곳'을 종류 없이 문장째 넘기면 그 문장으로는 아무것도 안 나온다.
+                # 갈 곳을 묻는 말이므로 놀거리·관광지 단어로 나눠 찾는다 (2026-11-24 화면 예시 점검).
+                words = list(_FAMILY_ACTIVITY_WORDS) if companion == "family" else list(_WHERE_TO_GO_WORDS)
+            elif request.category == "activity" and companion == "family":
                 words = list(_FAMILY_ACTIVITY_WORDS)
             else:
                 words.extend(_BROAD_WORDS.get(request.category or "", ()))
