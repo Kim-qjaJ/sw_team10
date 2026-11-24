@@ -282,6 +282,12 @@ def test_public_status_does_not_call_llm():
     with patch.object(main.settings, "use_mock_places", True), patch.object(main.settings, "supabase_url", None), \
             patch.object(main.settings, "status_token", "letmein"):
         with TestClient(main.app) as client:
+            import time as _time
+            # 서버 시작 때 한 번 하는 LLM 확인이 끝난 뒤에 바꿔 끼운다 (끝나기 전에 바꾸면 그 호출이 세어진다).
+            for _ in range(100):
+                if main.app.state.llm_status_at is not None:
+                    break
+                _time.sleep(0.05)
             calls = []
 
             async def status():

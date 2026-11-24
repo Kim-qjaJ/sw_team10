@@ -25,7 +25,7 @@ from app.services.travel_limit import LABELS, apply_travel_limit, estimated_minu
 
 UNSUPPORTED_NOTICE = (
     "장소 추천이나 검색 요청으로 이해하지 못했습니다. "
-    "지역과 가고 싶은 장소를 함께 적어 주세요. 예: 서면에서 조용한 카페 추천해줘"
+    "지역과 가고 싶은 장소를 함께 적어 주세요. 예: 해운대 맛집이랑 카페 추천해줘"
 )
 RATE_LIMIT_NOTICE = "장소 API 호출 한도를 초과해 결과를 가져오지 못했어요. 잠시 후 다시 시도해 주세요."
 PROVIDER_ERROR_NOTICE = "장소 API 오류로 결과를 가져오지 못했어요. 잠시 후 다시 시도해 주세요."
