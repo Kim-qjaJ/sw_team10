@@ -31,6 +31,7 @@ def test_slow_provider_does_not_hold_the_response(monkeypatch):
             await asyncio.sleep(2)
             return [Place(name="느린 곳")]
 
+    monkeypatch.setattr(settings, "use_mock_places", False)
     monkeypatch.setattr(settings, "provider_wait_seconds", 0.2)
     router = APIRouterService.__new__(APIRouterService)
     router.providers = [Fast(), Slow()]

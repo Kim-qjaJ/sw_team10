@@ -10,9 +10,9 @@ from app.chat.session import SessionState, has_places
 from app.schemas.api import ChatRequest, RecommendResponse
 from app.schemas.intent import PlaceRequest
 from app.services.context_service import mentions_rain
-from app.services.followup import NEAR_PATTERN, FollowupPlan, next_radius
+from app.services.followup import NEAR_PATTERN, PLACE_NUMBER_PATTERN, FollowupPlan, next_radius
 from app.services.search_radius import MAX_EXPAND_M, POINT_RADIUS_M
-from app.services.local_router import requested_count, select_recent_places
+from app.services.local_router import missing_rank_reply, requested_count, select_recent_places
 from app.services.mode_router import format_radius
 from app.services.pipeline import provider_failure_notice
 from app.services.response_writer import with_weather
@@ -56,8 +56,17 @@ async def handle_followup(
     # '3번 근처 맛집', '거기 주변 카페': 직전 결과 중 그 장소 좌표를 기준점으로 쓴다.
     near_place = None
     if NEAR_PATTERN.search(request.message) and not plan.expand:
-        picked = select_recent_places(request.message, state.last_places or [])
-        if picked and picked[0].get("latitude") is not None and picked[0].get("longitude") is not None:
+        recent = state.last_places or []
+        picked = select_recent_places(request.message, recent)
+        if not picked and PLACE_NUMBER_PATTERN.search(request.message):
+            notice = missing_rank_reply(request.message, recent) or "직전 결과에서 그 번호의 장소를 찾지 못했어요."
+            return simple_response(None, intent, started, "local", notice=notice)
+        if picked and (picked[0].get("latitude") is None or picked[0].get("longitude") is None):
+            return simple_response(
+                None, intent, started, "local",
+                notice="선택한 장소의 위치를 확인하지 못했어요. 다른 장소를 골라 주세요.",
+            )
+        if picked:
             near_place = picked[0]
             anchor, radius = (near_place["latitude"], near_place["longitude"]), POINT_RADIUS_M
             display_location = f"{near_place['name']} 근처"
@@ -89,7 +98,8 @@ async def handle_followup(
             rain_hint=mentions_rain(request.message), sort_by_distance=nearby_like,
             raw_order=last.mode == "search",
         )
-        if has_places(response) or provider_failure_notice(response.results) or anchor is None:
+        # 카드의 '근처 ○○'는 그 장소에서 1.5km 안만 찾는다 (FR-044). 넓히려면 '범위 넓혀줘'로 따로 묻는다.
+        if near_place is not None or has_places(response) or provider_failure_notice(response.results) or anchor is None:
             break
         bigger = next_radius(radius)
         if bigger is None or bigger > MAX_EXPAND_M:
@@ -122,7 +132,10 @@ async def handle_followup(
             response.message = with_weather(response.message, (response.context or {}).get("weather"),
                                             response.results, intent.location)
     elif not provider_failure_notice(response.results):
-        response.notice = FOLLOWUP_EXHAUSTED if exclude else f"'{query}' 검색 결과가 없어요."
+        if near_place is not None:
+            response.notice = f"{near_place['name']}에서 {format_radius(POINT_RADIUS_M)} 안에 '{query}' 결과가 없어요."
+        else:
+            response.notice = FOLLOWUP_EXHAUSTED if exclude else f"'{query}' 검색 결과가 없어요."
 
     finished = finish_search(
         ctx, request, intent, response, started, "local",

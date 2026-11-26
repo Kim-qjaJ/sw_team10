@@ -353,3 +353,14 @@ def test_blank_message_is_answered_without_llm():
         with TestClient(main.app) as client:
             reply = client.post("/api/v1/recommend", json={"message": "   ", "session_id": "t-blank"})
     assert reply.status_code == 200 and reply.json()["route"] == "local"
+
+
+def test_past_weather_never_calls_current_weather_or_forecast():
+    async def unexpected(point):
+        raise AssertionError("과거 날씨에 관측값이나 예보를 조회하면 안 된다")
+
+    ctx = SimpleNamespace(pipeline=SimpleNamespace(context=SimpleNamespace(forecast=unexpected, weather=unexpected)))
+    for query in ("어제 해운대 날씨", "지난 금요일 해운대 날씨", "2일 전 해운대 날씨", "11월 20일 해운대 날씨"):
+        reply = asyncio.run(weather_reply(ctx, query, today=MONDAY))
+        assert "지난 날짜" in reply
+    assert weather_day("1월 2일 해운대 날씨", date(2026, 12, 31)) == ("1월 2일", date(2027, 1, 2))

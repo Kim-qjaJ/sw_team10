@@ -132,7 +132,9 @@ def _explicit_date(match: re.Match, today: date) -> date | None:
 
 
 # '어제'·'그제'·'지난주'·'3일 전'처럼 지난 날을 물으면 지금 관측값으로 답하지 않는다 (2026-11-25).
-_PAST_DAY = re.compile(r"(어제|그제|그저께|엊그제|지난\s?주말|지난\s?주|(\d{1,2})\s*일\s*전)")
+_PAST_DAY = re.compile(r"(어제|그제|그저께|엊그제|지난\s?주말|저번\s?주말|지난\s?주|저번\s?주|지난\s?달|저번\s?달|(\d{1,2})\s*일\s*전)")
+# '지난 금요일', '지난주 금요일', '저번 주 토요일'. 예전에는 요일만 보고 이번 주 금요일로 읽었다 (2026-11-26 검토).
+_PAST_WEEKDAY = re.compile(r"(?:지난|저번)\s?(주\s?)?([월화수목금토일])요일")
 
 
 def _past_reply(label: str) -> str:
@@ -163,6 +165,14 @@ def weather_day(message: str, today: date) -> tuple[str, date | None] | str | No
         if day == today:
             return None
         return f"{day.month}월 {day.day}일", day
+    past_weekday = _PAST_WEEKDAY.search(text)
+    if past_weekday:
+        target = _WEEKDAYS.index(past_weekday.group(2))
+        if past_weekday.group(1):  # 지난주 ○요일: 지난주 월요일부터 센다
+            day = today - timedelta(days=today.weekday() + 7) + timedelta(days=target)
+        else:  # 지난 ○요일: 오늘 이전 가장 가까운 그 요일
+            day = today - timedelta(days=(today.weekday() - target) % 7 or 7)
+        return _past_reply(f"{past_weekday.group(0)}, {day.month}월 {day.day}일")
     past = _PAST_DAY.search(text)
     if past:
         word = past.group(1)
@@ -173,7 +183,7 @@ def weather_day(message: str, today: date) -> tuple[str, date | None] | str | No
         if back:
             day = today - timedelta(days=back)
             return _past_reply(f"{word}, {day.month}월 {day.day}일")
-        return _past_reply(re.sub(r"\s+", "", word).replace("지난", "지난 "))
+        return _past_reply(re.sub(r"^(지난|저번)", r"\1 ", re.sub(r"\s+", "", word)))
     later = re.search(r"(\d{1,2})\s*일\s*(뒤|후)", text)
     if later:
         day = today + timedelta(days=int(later.group(1)))
