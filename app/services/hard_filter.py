@@ -23,12 +23,29 @@ from app.services.scoring import (
 )
 
 
+# 카카오가 '음식점 > 카페 > 테마카페'로 분류하는 곳 중 음료가 목적이 아닌 곳 (방탈출·룸카페·보드게임 등).
+# 그냥 '카페'를 물으면 빼고, 사용자가 이 말을 직접 쓰면('보드게임 카페', '방탈출') 남긴다.
+# 예전에는 '해운대 카페'에서 스타벅스를 빼자 방탈출 카페와 OTT 룸카페가 일반 카페 자리에 들어왔다 (2026-11-26).
+ACTIVITY_CAFE_WORDS = ("방탈출", "이스케이프", "escape", "룸카페", "오티티", "ott", "멀티방", "보드게임", "보드카페",
+                       "사주", "타로", "만화카페", "만화방")
+
+
+def is_activity_cafe(place: Place) -> bool:
+    path = " ".join(place.source_categories.values()).lower()
+    if "테마카페" not in path and "방탈출" not in path:
+        return False
+    text = f"{path} {place.name}".lower().replace(" ", "")
+    return any(word in text for word in ACTIVITY_CAFE_WORDS)
+
+
 class HardFilter:
     def apply(self, request: PlaceRequest, places: list[Place]) -> list[Place]:
         kept: list[Place] = []
         # '편의점'·'주차장'처럼 부대시설 자체를 찾는 요청이면 부대시설을 빼지 않는다.
         # 예전에는 '해운대해수욕장 근처 편의점'에서 편의점이 모두 빠져 결과가 0건이었다 (2026-11-23).
         wanted = [word for word in AMENITY_WORDS if word in request.query]
+        query = request.query.lower().replace(" ", "")
+        skip_activity_cafe = request.category == "cafe" and not any(word in query for word in ACTIVITY_CAFE_WORDS)
         for place in places:
             path = " ".join(place.source_categories.values())
             wants_amenity = any(word in path for word in wanted)
@@ -41,6 +58,8 @@ class HardFilter:
                 if is_amenity(place.source_categories) and not wants_amenity:
                     continue
             elif request.category and not wants_amenity and self._other_category(request.category, place):
+                continue
+            if skip_activity_cafe and is_activity_cafe(place):
                 continue
             kept.append(place)
         # 전시 자체를 찾는 요청이면, 오늘 볼 수 있는 전시가 붙은 장소만 남긴다 (FR-042).
