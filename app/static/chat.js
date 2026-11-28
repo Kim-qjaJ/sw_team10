@@ -37,12 +37,12 @@ const chatMap = createChatMap();
 /* ---------- 검색 방식 ---------- */
 const mode = () => $("input[name=mode]:checked").value;
 const PLACEHOLDERS = {
-  recommend: "예: 서면에서 친구랑 갈 조용한 카페",
+  recommend: "예: 비 오는 날 아이랑 해운대에서 갈 만한 곳",
   search: "예: 부산역, 이재모피자",
   nearby: "예: 약국 (현재 위치를 켜거나 '서면역 약국'처럼)",
 };
 // 좁은 휴대폰에서는 입력칸 한 줄에 들어가는 짧은 예시를 보여준다 (긴 예시는 두 줄로 잘려 보임).
-const SHORT_PLACEHOLDERS = { recommend: "예: 서면 조용한 카페", search: "예: 부산역, 이재모피자", nearby: "예: 약국, 서면역 약국" };
+const SHORT_PLACEHOLDERS = { recommend: "예: 해운대 맛집이랑 카페", search: "예: 부산역, 이재모피자", nearby: "예: 약국, 서면역 약국" };
 const NARROW = window.matchMedia("(max-width: 400px)");
 NARROW.addEventListener("change", () => updateMode());
 function updateMode() {
@@ -649,7 +649,7 @@ function welcome() {
   addCenter(dayFormat.format(new Date()), "day-divider");
   const { body } = botMessage();
   addBubble(body, `안녕하세요, ${BOT_NAME}예요! 부산에서 가고 싶은 곳을 편하게 말해 주세요.`);
-  addBubble(body, "예를 들어 “서면에서 친구랑 갈 조용한 카페”처럼 동네와 조건을 함께 말해 주시면 더 잘 찾아요.");
+  addBubble(body, "예를 들어 “비 오는 날 아이랑 해운대에서 갈 만한 곳”처럼 동네와 조건을 함께 말해 주시면 더 잘 찾아요.");
   stamp(body);
   chatLog.append(startCredit());
   setQuickReplies(STARTERS);

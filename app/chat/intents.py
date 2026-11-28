@@ -11,6 +11,7 @@ from app.schemas.intent import UserIntent
 from app.services.local_router import needs_session_context
 from app.services.router_lexicon import KNOWN_BRANDS
 from app.services.safe_error import redact
+from app.services.search_keyword import WHERE_TO_GO
 
 SEARCHABLE_INTENTS = {"recommend_place", "search_place", "get_event"}
 GENERIC_CATEGORY_QUERIES = {"지하철역", "영화관", "카페", "음식점", "술집", "도서관", "병원", "맛집"}
@@ -71,6 +72,9 @@ def normalize_search_modes(intent: UserIntent) -> UserIntent:
             request["search_mode"] = "category"
         elif query in KNOWN_BRANDS:
             request["search_mode"] = "brand"
+        if request.get("category") is None and request.get("search_mode") == "category" and WHERE_TO_GO.search(query):
+            # '비 오는 날 아이랑 갈 만한 곳'을 종류 없이 받으면 놀거리로 본다 (종류 거르기·점수가 같은 기준으로 돈다).
+            request["category"] = "activity"
     return UserIntent.model_validate(data)
 
 

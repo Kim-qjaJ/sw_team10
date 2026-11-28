@@ -98,6 +98,7 @@ async def handle_followup(
             rain_hint=mentions_rain(request.message), sort_by_distance=nearby_like,
             raw_order=last.mode == "search",
         )
+        # 카드의 '근처 ○○'는 그 장소에서 1.5km 안만 찾는다 (FR-044). 넓히려면 '범위 넓혀줘'로 따로 묻는다.
         if near_place is not None or has_places(response) or provider_failure_notice(response.results) or anchor is None:
             break
         bigger = next_radius(radius)

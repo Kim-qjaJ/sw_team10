@@ -25,7 +25,7 @@ from app.services.travel_limit import LABELS, apply_travel_limit, estimated_minu
 
 UNSUPPORTED_NOTICE = (
     "장소 추천이나 검색 요청으로 이해하지 못했습니다. "
-    "지역과 가고 싶은 장소를 함께 적어 주세요. 예: 서면에서 조용한 카페 추천해줘"
+    "지역과 가고 싶은 장소를 함께 적어 주세요. 예: 해운대 맛집이랑 카페 추천해줘"
 )
 RATE_LIMIT_NOTICE = "장소 API 호출 한도를 초과해 결과를 가져오지 못했어요. 잠시 후 다시 시도해 주세요."
 PROVIDER_ERROR_NOTICE = "장소 API 오류로 결과를 가져오지 못했어요. 잠시 후 다시 시도해 주세요."
@@ -92,8 +92,12 @@ def apply_rain_hint(weather: dict | None, rain_hint: bool) -> dict | None:
 
 
 def in_busan(place: Place) -> bool:
-    """주소가 있는 후보는 부산 주소인지 확인한다. 주소가 없으면 판단하지 않고 남긴다."""
-    return not place.address or "부산" in place.address
+    """주소가 있는 후보는 부산 주소인지 확인한다. 주소가 없으면 판단하지 않고 남긴다.
+
+    주소가 '부산'으로 시작해야 한다. 도로 이름의 '부산'('경상남도 양산시 물금읍 부산대학로')은
+    부산 주소가 아니다 (2026-11-28 담당 3 QA의 양산캠퍼스 사례와 같은 원인).
+    """
+    return not place.address or place.address.strip().startswith("부산")
 
 
 class RecommendationPipeline:

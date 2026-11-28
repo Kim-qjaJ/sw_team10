@@ -68,3 +68,19 @@ def test_broad_request_is_split_into_place_words():
     assert search_keywords(_req("가볼 만한 곳", "tourism")) == ["관광지", "관광명소"]
     # 세부 종류로 단어가 정해지면 그 단어만 쓴다.
     assert search_keywords(_req("책 읽을 곳", "cafe", "book_cafe")) == ["북카페"]
+
+
+def test_where_to_go_without_kind_is_split_into_place_words():
+    # LLM이 종류 없이 문장째 넘겨도 문장으로 찾지 않는다 (2026-11-24 '비 오는 날 아이랑 해운대에서 갈 만한 곳' 0건).
+    request = PlaceRequest(query="비 오는 날 아이랑 갈 만한 곳", category=None)
+    assert search_keywords(request, "family") == ["키즈카페", "체험", "놀거리"]
+    assert search_keywords(request) == ["관광지", "놀거리", "체험"]
+
+
+def test_where_to_go_without_kind_becomes_activity():
+    from app.chat.intents import normalize_search_modes
+    from app.schemas.intent import UserIntent
+
+    intent = UserIntent.model_validate({"intent": "recommend_place", "location": "부산 해운대", "companion": "family",
+                                        "requests": [{"query": "비 오는 날 아이랑 갈 만한 곳"}]})
+    assert normalize_search_modes(intent).requests[0].category == "activity"

@@ -48,6 +48,13 @@ async def _search_at(ctx, request: ChatRequest, intent: UserIntent, started: flo
             # 이미 최대 반경이므로 '범위를 넓혀 보라'고 하지 않는다 (2026-11-23 검토).
             place = re.sub(r"\s*(근처|주변|부근)$", "", intent.location or "") or None
             response.notice = max_radius_reached(intent.requests[0].query, place, format_radius(NEARBY_RADII_M[-1]))
+    anchor_info = response.context or {}
+    if radius is None and anchor_info.get("anchor"):
+        # 첫 반경에서 찾았어도 사용한 반경을 응답에 적는다 (AC-013, 2026-11-25).
+        lifestyle = anchor_info.get("lifestyle") or {}
+        radius = lifestyle.get("radius_m") or NEARBY_RADII_M[0]
+    if radius is not None:
+        response.radius_m = radius
     result = finish_search(ctx, request, intent, response, started, "api", radius_m=radius)
     if not has_places(result):
         # 결과가 없으면 시설은 그대로 두고, 다음 답('대항항', '가덕도동')을 새 기준 장소로 받는다.

@@ -148,10 +148,13 @@ _KOREAN_ORDINALS = {"첫": 1, "두": 2, "세": 3, "네": 4, "다섯": 5}
 
 
 def _requested_rank(text: str) -> int | None:
-    """'3번', '12번', '두 번째' → 번호. 화면에 보이는 최대 20개까지 고른다."""
+    """'3번', '12번', '두 번째' → 번호.
+
+    결과에 없는 큰 번호('21번')도 번호로 돌려준다. None으로 돌리면 '번호 없음'으로 보아
+    1번 장소로 안내하게 된다 (2026-11-28 팀원 제보: 결과 5곳에서 '21번 길찾기' → 1번 안내).
+    """
     if match := re.search(r"(?<!\d)(\d{1,2})\s?번(?!\s?째)", text):
-        rank = int(match.group(1))
-        return rank if 1 <= rank <= 20 else None
+        return int(match.group(1))
     if match := re.search(r"(다섯|첫|두|세|네)\s?번\s?째", text):
         return _KOREAN_ORDINALS[match.group(1)]
     return None
