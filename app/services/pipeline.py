@@ -92,8 +92,12 @@ def apply_rain_hint(weather: dict | None, rain_hint: bool) -> dict | None:
 
 
 def in_busan(place: Place) -> bool:
-    """주소가 있는 후보는 부산 주소인지 확인한다. 주소가 없으면 판단하지 않고 남긴다."""
-    return not place.address or "부산" in place.address
+    """주소가 있는 후보는 부산 주소인지 확인한다. 주소가 없으면 판단하지 않고 남긴다.
+
+    주소가 '부산'으로 시작해야 한다. 도로 이름의 '부산'('경상남도 양산시 물금읍 부산대학로')은
+    부산 주소가 아니다 (2026-11-28 담당 3 QA의 양산캠퍼스 사례와 같은 원인).
+    """
+    return not place.address or place.address.strip().startswith("부산")
 
 
 class RecommendationPipeline:

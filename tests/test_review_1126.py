@@ -51,3 +51,26 @@ def test_past_weekday_is_not_read_as_this_week():
     # 앞으로 올 요일은 예전처럼 예보로 답한다.
     assert weather_day("금요일 날씨", today) == ("금요일", date(2026, 11, 27))
     assert weather_day("다음 주 금요일 날씨", today) == ("다음 주 금요일", date(2026, 12, 4))
+
+
+def test_number_beyond_results_is_reported_not_replaced_with_first():
+    # 2026-11-28 팀원 제보: 결과 5곳인데 '21번 길찾기'에 1번 길찾기를 알려 줌
+    from app.services.local_router import format_route, format_place_fields
+
+    places = [{"rank": i, "name": f"카페{i}", "lat": 35.15, "lng": 129.06} for i in range(1, 6)]
+    for message in ("21번 길찾기", "99번 길찾기", "0번 길찾기"):
+        text, links = format_route(message, places)
+        assert not links and "장소가 없어요" in text, message
+    assert "21번 장소가 없어요" in format_place_fields("21번 주소 알려줘", places)
+    text, links = format_route("2번 길찾기", places)
+    assert links and "2번 카페2" in text
+
+
+def test_busan_address_must_start_with_busan():
+    from app.schemas.place import Place
+    from app.services.pipeline import in_busan
+
+    assert in_busan(Place(name="a", address="부산광역시 해운대구 우동"))
+    assert in_busan(Place(name="b", address="부산 부산진구 서전로 12"))
+    assert in_busan(Place(name="c", address=None))
+    assert not in_busan(Place(name="d", address="경상남도 양산시 물금읍 부산대학로 49"))
