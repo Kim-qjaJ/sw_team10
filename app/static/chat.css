@@ -417,3 +417,35 @@ button:disabled { cursor: default; }
   .map-panel, .room { transition: none !important; }
   .map-panel * { animation: none !important; }
 }
+
+/* PC 넓은 화면(1400px 이상): 대화창 왼쪽 빈 곳에 서비스 안내와 예시 질문을 둔다.
+   대화창 크기·위치는 그대로 두고, 지도를 크게 열어 대화창이 왼쪽으로 비켜설 때는 안내를 숨긴다. */
+.intro { display: none; }
+@media (min-width: 1400px) {
+  .intro {
+    display: flex; flex-direction: column; gap: 18px;
+    position: fixed; top: 50%; transform: translateY(-50%);
+    right: calc(50vw + var(--phone-w) / 2 + 48px);
+    width: min(360px, calc(50vw - var(--phone-w) / 2 - 96px));
+    color: var(--ink);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  body.map-open .intro { opacity: 0; pointer-events: none; transform: translate(-16px, -50%); }
+  .intro-brand { display: flex; align-items: center; gap: 14px; }
+  .intro-brand img { width: 56px; height: 56px; border-radius: 50%; background: #fff; object-fit: cover;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06); }
+  .intro-name { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .intro-tag { margin: 2px 0 0; font-size: 14px; color: var(--sub); }
+  .intro-modes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .intro-modes li { background: #fff; border-radius: 14px; padding: 11px 14px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05); display: grid; gap: 2px; }
+  .intro-modes b { font-size: 14px; }
+  .intro-modes span { font-size: 13px; color: var(--sub); }
+  .intro-label { margin: 4px 0 -8px; font-size: 13px; font-weight: 700; color: var(--sub); }
+  .intro-examples { display: flex; flex-wrap: wrap; gap: 8px; }
+  .intro-examples button { border: 1px solid var(--line); background: #fff; border-radius: 999px;
+    padding: 7px 13px; font-size: 13px; transition: background 0.15s ease, border-color 0.15s ease; }
+  .intro-examples button:hover { background: var(--me-bubble); border-color: var(--me-bubble); }
+  .intro-foot { margin: 0; font-size: 12px; color: var(--time); line-height: 1.5; }
+}
+@media (min-width: 1400px) and (prefers-reduced-motion: reduce) { .intro { transition: none; } }
