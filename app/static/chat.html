@@ -6,9 +6,10 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>부산 한걸음 · 부기와 대화</title>
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="/static/chat.css?v=20261123e" />
+    <link rel="stylesheet" href="/static/chat.css?v=20261129a" />
     <script defer src="/static/vendor/leaflet/leaflet.js"></script>
     <script type="module" src="/static/chat.js?v=20261124a"></script>
+    <script type="module" src="/static/intro.js?v=20261129a"></script>
   </head>
   <body>
     <div class="app">
@@ -78,6 +79,30 @@
           <p id="input-help" class="sr-only">Enter로 보내고 Shift+Enter로 줄을 바꿔요. 최대 500자.</p>
         </form>
       </section>
+
+      <aside id="intro" class="intro" aria-label="서비스 안내">
+        <div class="intro-brand">
+          <img src="/static/images/boogi.png" alt="" width="56" height="56" />
+          <div>
+            <p class="intro-name">부산 한걸음</p>
+            <p class="intro-tag">부산 어디든, 말로 물어보면 부기가 찾아줘요</p>
+          </div>
+        </div>
+        <ol class="intro-modes">
+          <li><b>장소 추천</b><span>동네·날씨·조건을 함께 말하면 점수를 매겨 골라 줘요</span></li>
+          <li><b>장소 검색</b><span>이름을 알고 있는 곳을 바로 찾아요</span></li>
+          <li><b>주변 시설</b><span>편의점·약국처럼 가까운 곳을 거리순으로 찾아요</span></li>
+        </ol>
+        <p class="intro-label">이렇게 물어보세요</p>
+        <div class="intro-examples">
+          <button type="button" data-mode="recommend">해운대 맛집 추천해줘</button>
+          <button type="button" data-mode="recommend">광안리 맛집이랑 카페 추천해줘</button>
+          <button type="button" data-mode="recommend">내일 해운대에 비 와?</button>
+          <button type="button" data-mode="search">부산시민공원</button>
+          <button type="button" data-mode="nearby">부산역 근처 편의점</button>
+        </div>
+        <p class="intro-foot">누르면 바로 물어봐요 · 이어서 "스타벅스는 빼고", "2번 길찾기"처럼 말해도 돼요</p>
+      </aside>
 
       <div id="map-backdrop" class="map-backdrop" aria-hidden="true"></div>
       <aside id="map-panel" class="map-panel" aria-labelledby="map-title">
